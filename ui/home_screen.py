@@ -190,7 +190,7 @@ class HomeScreen:
             self.bordas.append(img)
 
         self.gatos = []
-        for i in range(1, 3):
+        for i in range(1, 4):
             nome = f"cat{i}.png"
             caminho = ASSETS / "images" / "cat" / nome
             img_cat = pygame.image.load(str(caminho)).convert_alpha()
