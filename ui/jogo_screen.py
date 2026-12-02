@@ -3,6 +3,8 @@ import random
 
 import pygame
 
+from backend.audio import NotePlayer
+
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
@@ -12,9 +14,9 @@ class GameScreen:
 
     DURACAO_NOTA = 1000
     PAUSA_ENTRE_NOTAS = 500
-    NOTAS = ("DÓ#", "RÉ", "MI", "FÁ", "SOL", "LÁ", "SI")
+    NOTAS = ("DÓ", "RÉ", "MI", "FÁ", "SOL", "LÁ", "SI")
     TECLAS_NOTAS = {
-        pygame.K_a: "DÓ#",
+        pygame.K_a: "DÓ",
         pygame.K_s: "RÉ",
         pygame.K_d: "MI",
         pygame.K_f: "FÁ",
@@ -23,9 +25,11 @@ class GameScreen:
         pygame.K_j: "SI",
     }
 
-    def __init__(self, tela, ao_voltar):
+    def __init__(self, tela, ao_voltar, ao_game_over):
         self.tela = tela
         self.ao_voltar = ao_voltar
+        self.ao_game_over = ao_game_over
+        self.audio = NotePlayer()
         self.intervalo_x = 150
         self.intervalo = 150
         self.x_frames = []
@@ -65,6 +69,12 @@ class GameScreen:
         self.botao_voltar = self.x_frames[0].get_rect(
             topright=(self.tela.get_width() - 20, 20),
         )
+        self.fonte_teste = pygame.font.SysFont("impact", 24)
+        self.botao_perder = self.fonte_teste.render(
+            "perder o jogo",
+            True,
+            (0, 0, 0),
+        ).get_rect(topleft=(20, 20))
 
     def _inicializar_sequencia(self):
         self.fonte_titulo = pygame.font.SysFont("impact", 58)
@@ -88,12 +98,13 @@ class GameScreen:
 
     def handle_events(self, eventos):
         for evento in eventos:
-            if (
-                evento.type == pygame.MOUSEBUTTONDOWN
-                and evento.button == 1
-                and self.botao_voltar.collidepoint(evento.pos)
-            ):
-                self.ao_voltar()
+            if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
+                if self.botao_perder.collidepoint(evento.pos):
+                    self.ao_game_over(self.sequencias_acertadas)
+                    return
+                if self.botao_voltar.collidepoint(evento.pos):
+                    self.ao_voltar()
+                    return
             elif evento.type == pygame.KEYDOWN:
                 nota = self.TECLAS_NOTAS.get(evento.key)
                 if nota is not None:
@@ -123,7 +134,7 @@ class GameScreen:
             self.indice_reproducao += 1
             if self.indice_reproducao < len(self.sequencia):
                 self.etapa = "reproduzindo"
-                self.nota_exibida = self.sequencia[self.indice_reproducao]
+                self._exibir_nota(self.sequencia[self.indice_reproducao])
                 self.inicio_etapa = agora
             else:
                 self.etapa = "aguardando_jogada"
@@ -144,6 +155,7 @@ class GameScreen:
         if self.etapa != "aguardando_jogada":
             return
 
+        self.audio.tocar(nota)
         nota_esperada = self.sequencia[self.jogada_atual]
         if nota != nota_esperada:
             self.etapa = "erro"
@@ -163,14 +175,17 @@ class GameScreen:
         self.rodada += 1
         self.indice_reproducao = 0
         self.jogada_atual = 0
-        self.nota_exibida = self.sequencia[0]
         self._iniciar_reproducao(pygame.time.get_ticks())
 
     def _iniciar_reproducao(self, agora):
         self.etapa = "reproduzindo"
         self.inicio_etapa = agora
-        self.nota_exibida = self.sequencia[0]
+        self._exibir_nota(self.sequencia[0])
         self.mensagem = "OUÇA"
+
+    def _exibir_nota(self, nota):
+        self.nota_exibida = nota
+        self.audio.tocar(nota)
 
     def draw(self, tela):
         tela.fill((255, 255, 255))
@@ -196,6 +211,8 @@ class GameScreen:
             topright=(tela.get_width() - 20, 20),
         )
         tela.blit(imagem_x, self.botao_voltar)
+        texto_perder = self.fonte_teste.render("perder o jogo", True, (0, 0, 0))
+        tela.blit(texto_perder, self.botao_perder)
 
     def _desenhar_progresso(self, tela, agora):
         numero_preparacao = None
@@ -227,7 +244,7 @@ class GameScreen:
             )
 
     def _desenhar_gato(self, tela, agora):
-        if self.etapa == "reproduzindo":
+        if self.etapa in ("reproduzindo", "pausa_reproducao"):
             indice = (agora // self.intervalo) % len(self.gatos)
         else:
             indice = 0

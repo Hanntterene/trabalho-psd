@@ -3,7 +3,10 @@ import sys
 import pygame
 
 from ui.jogo_screen import GameScreen
+from ui.game_over_screen import GameOverScreen
 from ui.home_screen import HomeScreen
+from ui.note_test_screen import NoteTestScreen
+from ui.ranking_screen import RankingScreen
 
 
 def main():
@@ -20,7 +23,16 @@ def main():
             tela_atual = GameScreen(
                 tela,
                 lambda: voltar_para_home(),
+                abrir_game_over,
             )
+        elif opcao == "RANKING":
+            tela_atual = RankingScreen(tela, voltar_para_home)
+        elif opcao == "TESTAR NOTAS":
+            tela_atual = NoteTestScreen(tela, voltar_para_home)
+
+    def abrir_game_over(pontuacao):
+        nonlocal tela_atual
+        tela_atual = GameOverScreen(tela, pontuacao, voltar_para_home)
 
     def voltar_para_home():
         nonlocal tela_atual
@@ -36,6 +48,13 @@ def main():
                 rodando = False
             elif evento.type == pygame.KEYDOWN and evento.key == pygame.K_ESCAPE:
                 if isinstance(tela_atual, GameScreen):
+                    tela_atual = HomeScreen(tela, abrir_tela)
+                elif isinstance(tela_atual, GameOverScreen):
+                    pygame.key.stop_text_input()
+                    tela_atual = HomeScreen(tela, abrir_tela)
+                elif isinstance(tela_atual, RankingScreen):
+                    tela_atual = HomeScreen(tela, abrir_tela)
+                elif isinstance(tela_atual, NoteTestScreen):
                     tela_atual = HomeScreen(tela, abrir_tela)
                 else:
                     rodando = False
