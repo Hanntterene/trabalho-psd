@@ -45,9 +45,14 @@ def main():
         eventos = pygame.event.get()
         for evento in eventos:
             if evento.type == pygame.QUIT:
+                if isinstance(tela_atual, NoteTestScreen):
+                    tela_atual.cancel_capture()
+                elif isinstance(tela_atual, GameScreen):
+                    tela_atual.cancel_capture()
                 rodando = False
             elif evento.type == pygame.KEYDOWN and evento.key == pygame.K_ESCAPE:
                 if isinstance(tela_atual, GameScreen):
+                    tela_atual.cancel_capture()
                     tela_atual = HomeScreen(tela, abrir_tela)
                 elif isinstance(tela_atual, GameOverScreen):
                     pygame.key.stop_text_input()
@@ -55,6 +60,7 @@ def main():
                 elif isinstance(tela_atual, RankingScreen):
                     tela_atual = HomeScreen(tela, abrir_tela)
                 elif isinstance(tela_atual, NoteTestScreen):
+                    tela_atual.cancel_capture()
                     tela_atual = HomeScreen(tela, abrir_tela)
                 else:
                     rodando = False

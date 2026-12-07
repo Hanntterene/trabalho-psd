@@ -1,6 +1,30 @@
 """Estimativa da frequência fundamental de sinais de áudio mono."""
 
+from enum import IntEnum
+
 import numpy as np
+
+
+class Note(IntEnum):
+    DO = 0
+    RE = 1
+    MI = 2
+    FA = 3
+    SOL = 4
+    LA = 5
+    SI = 6
+
+    @property
+    def label(self):
+        return {
+            Note.DO: "DÓ",
+            Note.RE: "RÉ",
+            Note.MI: "MI",
+            Note.FA: "FÁ",
+            Note.SOL: "SOL",
+            Note.LA: "LÁ",
+            Note.SI: "SI",
+        }[self]
 
 
 def estimate_fundamental_frequency(

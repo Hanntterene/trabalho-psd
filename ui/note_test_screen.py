@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pygame
 
-from backend.audio import NOTE_FILES, NotePlayer
+from backend.notes import NOTE_NAMES, NotePlayer
 
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
@@ -11,7 +11,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 class NoteTestScreen:
     TAMANHO_BOTAO = 180
     DURACAO_TOQUE_AGORA_MS = 3000
-    NOTAS = tuple(NOTE_FILES)
+    NOTAS = NOTE_NAMES
 
     def __init__(self, tela, ao_voltar):
         self.tela = tela

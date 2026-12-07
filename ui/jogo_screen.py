@@ -3,7 +3,8 @@ import random
 
 import pygame
 
-from backend.audio import NotePlayer
+from audio.recorder import AudioRecorder, AudioRecorderError
+from backend.notes import NotePlayer
 
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
@@ -14,6 +15,9 @@ class GameScreen:
 
     DURACAO_NOTA = 1000
     PAUSA_ENTRE_NOTAS = 500
+    TEXTO_BOTAO_OUVIR = "OUVIR NOVAMENTE"
+    TEXTO_BOTAO_TOCAR = "TOCAR AGORA"
+    TEXTO_BOTAO_FINALIZAR = "TERMINEI"
     NOTAS = ("DÓ", "RÉ", "MI", "FÁ", "SOL", "LÁ", "SI")
     TECLAS_NOTAS = {
         pygame.K_a: "DÓ",
@@ -30,6 +34,7 @@ class GameScreen:
         self.ao_voltar = ao_voltar
         self.ao_game_over = ao_game_over
         self.audio = NotePlayer()
+        self.gravador = AudioRecorder()
         self.intervalo_x = 150
         self.intervalo = 150
         self.x_frames = []
@@ -69,6 +74,17 @@ class GameScreen:
         self.botao_voltar = self.x_frames[0].get_rect(
             topright=(self.tela.get_width() - 20, 20),
         )
+        caminho_botao = ASSETS / "images" / "buttom" / "button.png"
+        imagem_botao = pygame.image.load(str(caminho_botao)).convert_alpha()
+        self.img_botao_acao = pygame.transform.smoothscale(
+            imagem_botao,
+            (205, 58),
+        )
+        self.fonte_botao_acao = pygame.font.SysFont("impact", 18)
+        self.fonte_botao_acao.set_bold(True)
+        self.botao_ouvir = self.img_botao_acao.get_rect(center=(590, 650))
+        self.botao_tocar = self.img_botao_acao.get_rect(center=(810, 650))
+        self.botao_terminar = self.img_botao_acao.get_rect(center=(700, 650))
         self.fonte_teste = pygame.font.SysFont("impact", 24)
         self.botao_perder = self.fonte_teste.render(
             "perder o jogo",
@@ -100,10 +116,26 @@ class GameScreen:
         for evento in eventos:
             if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
                 if self.botao_perder.collidepoint(evento.pos):
+                    self.cancel_capture()
                     self.ao_game_over(self.sequencias_acertadas)
                     return
                 if self.botao_voltar.collidepoint(evento.pos):
+                    self.cancel_capture()
                     self.ao_voltar()
+                    return
+                if self.etapa == "aguardando_escolha":
+                    agora = pygame.time.get_ticks()
+                    if self.botao_ouvir.collidepoint(evento.pos):
+                        self._iniciar_reproducao(agora)
+                        return
+                    if self.botao_tocar.collidepoint(evento.pos):
+                        self._iniciar_jogada(agora)
+                        return
+                elif (
+                    self.etapa == "gravando"
+                    and self.botao_terminar.collidepoint(evento.pos)
+                ):
+                    self._finalizar_gravacao()
                     return
             elif evento.type == pygame.KEYDOWN:
                 nota = self.TECLAS_NOTAS.get(evento.key)
@@ -123,10 +155,10 @@ class GameScreen:
                 self.inicio_etapa = agora
                 self.nota_exibida = None
             else:
-                self.etapa = "aguardando_jogada"
+                self.etapa = "aguardando_escolha"
                 self.inicio_etapa = agora
                 self.nota_exibida = None
-                self.mensagem = "SUA VEZ"
+                self.mensagem = "ESCOLHA UMA OPÇÃO"
         elif (
             self.etapa == "pausa_reproducao"
             and tempo_decorrido >= self.PAUSA_ENTRE_NOTAS
@@ -137,19 +169,10 @@ class GameScreen:
                 self._exibir_nota(self.sequencia[self.indice_reproducao])
                 self.inicio_etapa = agora
             else:
-                self.etapa = "aguardando_jogada"
+                self.etapa = "aguardando_escolha"
                 self.inicio_etapa = agora
                 self.nota_exibida = None
-                self.mensagem = "SUA VEZ"
-        elif (
-            self.etapa == "aguardando_jogada"
-            and tempo_decorrido
-            >= (
-                len(self.sequencia) * self.DURACAO_NOTA
-                + (len(self.sequencia) - 1) * self.PAUSA_ENTRE_NOTAS
-            )
-        ):
-            self._finalizar_jogada_simulada()
+                self.mensagem = "ESCOLHA UMA OPÇÃO"
 
     def _receber_jogada(self, nota):
         if self.etapa != "aguardando_jogada":
@@ -179,9 +202,42 @@ class GameScreen:
 
     def _iniciar_reproducao(self, agora):
         self.etapa = "reproduzindo"
+        self.indice_reproducao = 0
         self.inicio_etapa = agora
         self._exibir_nota(self.sequencia[0])
         self.mensagem = "OUÇA"
+
+    def _iniciar_jogada(self, agora):
+        try:
+            self.gravador.start()
+        except AudioRecorderError as error:
+            self.mensagem = "MICROFONE INDISPONÍVEL"
+            print(f"Erro ao iniciar gravação: {error}")
+            return
+
+        self.etapa = "gravando"
+        self.inicio_etapa = agora
+        self.indice_reproducao = 0
+        self.jogada_atual = 0
+        self.nota_exibida = None
+        self.mensagem = "GRAVANDO... TOQUE AS NOTAS"
+
+    def _finalizar_gravacao(self):
+        try:
+            arquivo = self.gravador.stop()
+        except AudioRecorderError as error:
+            self.etapa = "aguardando_escolha"
+            self.mensagem = "FALHA NA GRAVAÇÃO"
+            print(f"Erro ao finalizar gravação: {error}")
+            return
+
+        self.etapa = "aguardando_escolha"
+        self.inicio_etapa = pygame.time.get_ticks()
+        self.mensagem = "GRAVAÇÃO SALVA"
+        print(f"Gravação salva em: {arquivo}")
+
+    def cancel_capture(self):
+        self.gravador.cancel()
 
     def _exibir_nota(self, nota):
         self.nota_exibida = nota
@@ -204,6 +260,7 @@ class GameScreen:
         self._desenhar_gato(tela, agora)
         self._desenhar_area_notas(tela, agora)
         self._desenhar_ranking(tela)
+        self._desenhar_botoes_acao(tela)
 
         indice_x = (agora // self.intervalo_x) % len(self.x_frames)
         imagem_x = self.x_frames[indice_x]
@@ -213,6 +270,26 @@ class GameScreen:
         tela.blit(imagem_x, self.botao_voltar)
         texto_perder = self.fonte_teste.render("perder o jogo", True, (0, 0, 0))
         tela.blit(texto_perder, self.botao_perder)
+
+    def _desenhar_botoes_acao(self, tela):
+        if self.etapa == "gravando":
+            botoes = ((self.botao_terminar, self.TEXTO_BOTAO_FINALIZAR),)
+        elif self.etapa == "aguardando_escolha":
+            botoes = (
+                (self.botao_ouvir, self.TEXTO_BOTAO_OUVIR),
+                (self.botao_tocar, self.TEXTO_BOTAO_TOCAR),
+            )
+        else:
+            return
+
+        for botao, texto in botoes:
+            tela.blit(self.img_botao_acao, botao)
+            imagem_texto = self.fonte_botao_acao.render(
+                texto,
+                True,
+                (0, 0, 0),
+            )
+            tela.blit(imagem_texto, imagem_texto.get_rect(center=botao.center))
 
     def _desenhar_progresso(self, tela, agora):
         numero_preparacao = None
