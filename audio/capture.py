@@ -7,12 +7,12 @@ import numpy as np
 import sounddevice as sd
 from scipy.io.wavfile import write
 
-from audio.pitch import estimate_fundamental_frequency
+from audio.analysis import analyze_audio
 
 
 SAMPLE_RATE = 44_100
 CHANNELS = 1
-DURATION_SECONDS = 1.0
+DURATION_SECONDS = 5.0
 RECORDINGS_DIR = Path(__file__).resolve().parent / "gravacoes"
 OUTPUT_FILE = RECORDINGS_DIR / "gravacao_teste.wav"
 
@@ -102,11 +102,19 @@ def main():
         print(f"Duração: {len(samples) / SAMPLE_RATE:.3f} s")
         print(f"Amplitude: {np.min(samples):.4f} a {np.max(samples):.4f}")
 
-        frequency = estimate_fundamental_frequency(samples, SAMPLE_RATE)
-        if frequency is None:
-            print("Não foi possível estimar uma frequência fundamental.")
-        else:
-            print(f"Frequência fundamental estimada: {frequency:.2f} Hz")
+        notes = analyze_audio(samples, SAMPLE_RATE)
+        if not notes:
+            print("Nenhuma nota foi detectada.")
+        for index, note in enumerate(notes, start=1):
+            if note.frequency_hz is None:
+                print(f"Nota {index}: frequência fundamental não estimada.")
+            else:
+                print(
+                    f"Nota {index}: {note.frequency_hz:.2f} Hz; "
+                    f"nota {note.note_name}; "
+                    f"altura relativa {note.relative_semitones:+d} semitons "
+                    f"({note.start_seconds:.2f}–{note.end_seconds:.2f} s)"
+                )
 
         print(f"Gravação salva em: {save_recording(samples)}")
         plot_waveform(samples)

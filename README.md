@@ -19,26 +19,38 @@ python main.py
 
 ## Gravar e estimar a frequência fundamental
 
-A ferramenta grava uma nota em mono por um segundo, estima sua frequência
-fundamental em hertz, salva um WAV em `audio/gravacoes/` e mostra a forma de
-onda:
+A ferramenta grava áudio mono por um segundo, aplica um filtro passa-faixa
+Butterworth de 20 a 5000 Hz e normalização de pico, segmenta as notas por
+energia RMS de curto prazo, estima a frequência fundamental de cada segmento e
+informa a altura de cada nota em semitons relativos à primeira nota estimada.
+O filtro atenua ruídos fora da faixa; não é uma redução adaptativa de ruído.
+Também salva o WAV original em `audio/gravacoes/` e mostra a forma de onda:
 
 ```powershell
 python -m audio.capture
 ```
 
-O módulo `audio.pitch` também pode ser usado diretamente com um vetor mono de
-amostras e sua taxa de amostragem:
+O pipeline e suas etapas também podem ser usados separadamente, sem iniciar o
+frontend:
 
 ```python
-from audio.pitch import estimate_fundamental_frequency
+from audio import analyze_audio, preprocess_audio, segment_notes
 
-frequency_hz = estimate_fundamental_frequency(samples, sample_rate)
+processed = preprocess_audio(samples, sample_rate)
+segments = segment_notes(processed, sample_rate)
+notes = analyze_audio(samples, sample_rate)
 ```
 
-A função retorna `None` para silêncio ou quando não encontra um pico periódico
-confiável no intervalo de 50 a 1500 Hz. O processamento de áudio está separado
-da interface para permitir a inclusão futura de segmentação e redução de ruído.
+`analyze_audio` retorna objetos `AnalyzedNote` com início/fim em segundos,
+frequência estimada em hertz, `note_name` (classe de nota de C a B, com
+sustenidos, sem indicar oitava) e `relative_semitones` arredondado ao semitom
+mais próximo. A conversão usa temperamento igual com A4 = 440 Hz. O primeiro
+segmento com frequência válida é a referência (`0`).
+Frequências não estimáveis permanecem como `None`. Por padrão, o estimador
+procura fundamentais entre 20 e 5000 Hz. A segmentação usa quadros de 20 ms com
+salto de 10 ms e une pausas menores que 100 ms; os parâmetros podem ser
+ajustados diretamente em `segment_notes`, que retorna pares de índices de
+amostras `(início, fim)`. Essas etapas continuam independentes da interface.
 
 ## Testes
 
