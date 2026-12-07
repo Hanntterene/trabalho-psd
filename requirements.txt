@@ -1,1 +1,5 @@
 pygame-ce
+numpy
+sounddevice
+scipy
+matplotlib
