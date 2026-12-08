@@ -5,7 +5,7 @@ import numpy as np
 import pygame
 from scipy.io import wavfile
 
-from audio.analysis import analyze_audio
+from audio.analysis import analyze_audio, is_silent_audio
 from audio.recorder import AudioRecorder, AudioRecorderError
 from backend.notes import NotePlayer
 
@@ -254,8 +254,13 @@ class GameScreen:
             arquivo = self.gravador.stop()
         except AudioRecorderError as error:
             self.etapa = "aguardando_escolha"
-            self.mensagem = "FALHA NA GRAVAÇÃO"
             print(f"Erro ao finalizar gravação: {error}")
+            if "não recebeu amostras" in str(error).lower():
+                self._registrar_tentativa_nao_reconhecivel(
+                    "Gravação não reconhecida: curta demais"
+                )
+            else:
+                self.mensagem = "FALHA NA GRAVAÇÃO — TENTE NOVAMENTE"
             return
 
         self.etapa = "aguardando_escolha"
@@ -276,12 +281,20 @@ class GameScreen:
             )
             notes = analyze_audio(samples, sample_rate)
         except (OSError, ValueError) as error:
-            self.mensagem = "FALHA NA ANÁLISE — TENTE NOVAMENTE"
+            self._registrar_tentativa_nao_reconhecivel(
+                "Gravação não reconhecida: arquivo de áudio inválido"
+            )
             print(f"Não foi possível analisar a gravação: {error}")
             return
 
         if not self._sequencia_foi_reconhecida(notes):
-            self._registrar_tentativa_nao_reconhecivel()
+            self._registrar_tentativa_nao_reconhecivel(
+                self._obter_motivo_nao_reconhecimento(
+                    samples,
+                    sample_rate,
+                    notes,
+                )
+            )
             return
 
         sequencia_tocada = [
@@ -305,29 +318,49 @@ class GameScreen:
             for note in notes
         )
 
-    def _registrar_tentativa_nao_reconhecivel(self):
+    def _obter_motivo_nao_reconhecimento(self, samples, sample_rate, notes):
+        for note in notes:
+            if note.recognition_error:
+                return note.recognition_error
+
+        if not notes:
+            if len(samples) / sample_rate < 0.07:
+                return "Gravação não reconhecida: curta demais"
+            if is_silent_audio(samples, sample_rate):
+                return "Gravação não reconhecida: volume muito baixo ou silêncio"
+            return "Nota não reconhecida: nenhum som detectado"
+
+        if len(notes) != len(self.sequencia):
+            return (
+                "Nota não reconhecida: quantidade incorreta "
+                f"(esperadas {len(self.sequencia)}, detectadas {len(notes)})"
+            )
+        return "Nota não reconhecida: não foi possível identificar a altura"
+
+    def _registrar_tentativa_nao_reconhecivel(self, motivo):
         self.tentativas_nao_reconheciveis += 1
         if (
             self.tentativas_nao_reconheciveis
             >= self.MAX_TENTATIVAS_NAO_RECONHECIVEIS
         ):
             self.mensagem = "FIM DE JOGO"
-            self._encerrar_jogo()
+            self._encerrar_jogo(motivo_fim=motivo)
             return
 
         self.mensagem = (
-            "NOTAS NÃO RECONHECIDAS "
+            f"{motivo} — GRAVE NOVAMENTE "
             f"({self.tentativas_nao_reconheciveis}/"
             f"{self.MAX_TENTATIVAS_NAO_RECONHECIVEIS})"
         )
 
-    def _encerrar_jogo(self, sequencia_tocada=None):
+    def _encerrar_jogo(self, sequencia_tocada=None, motivo_fim=None):
         self.etapa = "fim"
         self.gravacao_solicitada = False
         self.ao_game_over(
             self.sequencias_acertadas,
             self.sequencia.copy(),
             sequencia_tocada,
+            motivo_fim,
         )
 
     def cancel_capture(self):
@@ -439,7 +472,13 @@ class GameScreen:
             if self.gravacao_solicitada
             else self.mensagem
         )
-        status = self.fonte_status.render(mensagem, True, (0, 0, 0))
+        fonte = self.fonte_status
+        largura_maxima = tela.get_width() - 40
+        tamanho_fonte = fonte.get_height()
+        while fonte.size(mensagem)[0] > largura_maxima and tamanho_fonte > 18:
+            tamanho_fonte -= 2
+            fonte = pygame.font.SysFont("impact", tamanho_fonte, bold=True)
+        status = fonte.render(mensagem, True, (0, 0, 0))
         centro_x = tela.get_width() // 2 if self.modo_dificil else 700
         tela.blit(status, status.get_rect(center=(centro_x, 195)))
 

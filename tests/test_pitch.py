@@ -1,8 +1,9 @@
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from audio.analysis import analyze_audio
+from audio.analysis import analyze_audio, is_silent_audio
 from audio.music import frequency_to_note_name
 from audio.pitch import estimate_fundamental_frequency
 from audio.preprocessing import preprocess_audio
@@ -23,20 +24,46 @@ class EstimateFundamentalFrequencyTests(unittest.TestCase):
         self.assertIsNotNone(frequency)
         self.assertAlmostEqual(frequency, 440, delta=1)
 
-    def test_pipeline_estimates_low_and_high_frequencies(self):
-        for expected_frequency in (32, 3300):
-            with self.subTest(frequency=expected_frequency):
-                notes = analyze_audio(
-                    self.make_tone(expected_frequency, duration=0.5),
-                    self.sample_rate,
-                )
-                self.assertEqual(len(notes), 1)
-                self.assertIsNotNone(notes[0].frequency_hz)
-                self.assertAlmostEqual(
-                    notes[0].frequency_hz,
-                    expected_frequency,
-                    delta=expected_frequency * 0.02,
-                )
+    def test_pipeline_estimates_high_frequency(self):
+        notes = analyze_audio(
+            self.make_tone(3300, duration=0.5),
+            self.sample_rate,
+        )
+        self.assertEqual(len(notes), 1)
+        self.assertIsNotNone(notes[0].frequency_hz)
+        self.assertAlmostEqual(notes[0].frequency_hz, 3300, delta=66)
+
+    def test_low_frequency_uses_the_regular_pitch_estimator(self):
+        sample_rate = self.sample_rate
+        time_axis = np.arange(round(sample_rate * 0.3)) / sample_rate
+        samples = (
+            0.01 * np.sin(2 * np.pi * 55 * time_axis)
+            + 0.2 * np.sin(2 * np.pi * 110 * time_axis)
+            + 0.3 * np.sin(2 * np.pi * 165 * time_axis)
+            + 0.8 * np.sin(2 * np.pi * 220 * time_axis)
+        )
+
+        with patch(
+            "audio.analysis.estimate_fundamental_frequency",
+            return_value=220.0,
+        ) as estimate:
+            notes = analyze_audio(samples, sample_rate)
+
+        estimate.assert_called_once()
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0].frequency_hz, 220.0)
+        self.assertEqual(notes[0].note_name, "A")
+        self.assertIsNone(notes[0].recognition_error)
+
+    def test_frequency_at_low_limit_is_not_flagged_as_below_limit(self):
+        notes = analyze_audio(
+            self.make_tone(100, duration=0.5),
+            self.sample_rate,
+        )
+
+        self.assertEqual(len(notes), 1)
+        self.assertIsNone(notes[0].recognition_error)
+        self.assertAlmostEqual(notes[0].frequency_hz, 100, delta=3)
 
     def test_estimates_fundamental_with_stronger_second_harmonic(self):
         time = np.arange(self.sample_rate // 2) / self.sample_rate
@@ -52,6 +79,14 @@ class EstimateFundamentalFrequencyTests(unittest.TestCase):
             np.zeros(self.sample_rate // 2), self.sample_rate
         )
         self.assertIsNone(frequency)
+
+    def test_silence_detection_uses_absolute_rms_before_normalization(self):
+        quiet_tone = 0.01 * self.make_tone(440, duration=0.5)
+        audible_tone = 0.1 * self.make_tone(440, duration=0.5)
+
+        self.assertTrue(is_silent_audio(quiet_tone, self.sample_rate))
+        self.assertFalse(is_silent_audio(audible_tone, self.sample_rate))
+        self.assertEqual(analyze_audio(quiet_tone, self.sample_rate), [])
 
     def test_rejects_stereo_input(self):
         with self.assertRaises(ValueError):

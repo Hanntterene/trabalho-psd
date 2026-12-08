@@ -17,6 +17,7 @@ class GameOverScreen:
         modo="facil",
         sequencia_esperada=None,
         sequencia_tocada=None,
+        motivo_fim=None,
     ):
         self.tela = tela
         self.pontuacao = pontuacao
@@ -24,6 +25,7 @@ class GameOverScreen:
         self.modo = modo
         self.sequencia_esperada = sequencia_esperada or []
         self.sequencia_tocada = sequencia_tocada
+        self.motivo_fim = motivo_fim
         self.nome = ""
 
         self.fonte_titulo = pygame.font.SysFont("impact", 48)
@@ -33,7 +35,7 @@ class GameOverScreen:
 
         largura, altura = self.tela.get_size()
         self.area_gato = pygame.Rect(0, 0, 450, 250)
-        self.area_gato.center = (largura // 2, 335)
+        self.area_gato.center = (largura // 2, 365)
         self.texto_sequencia_esperada = self._criar_texto_sequencia(
             "Esperada",
             self.sequencia_esperada,
@@ -127,6 +129,18 @@ class GameOverScreen:
                 center=(self.tela.get_width() // 2, 190),
             ),
         )
+        if self.motivo_fim:
+            texto_motivo = self.fonte_sequencia.render(
+                self.motivo_fim,
+                True,
+                (150, 0, 0),
+            )
+            self.tela.blit(
+                texto_motivo,
+                texto_motivo.get_rect(
+                    center=(self.tela.get_width() // 2, 225),
+                ),
+            )
 
         self.tela.blit(self.imagem_gato, self.area_imagem_gato)
 
