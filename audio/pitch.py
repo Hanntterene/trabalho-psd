@@ -208,6 +208,34 @@ def estimate_fundamental_frequency(
 
     reliable_peaks = peak_indices[reliable_mask]
 
+    # Diagnóstico adicional: ordenar picos pela correlação
+
+    sorted_positions = np.argsort(peak_values)[::-1]
+
+    print("\n========== TOP 15 PICOS ==========")
+
+    for position in sorted_positions[:15]:
+
+        index = peak_indices[position]
+
+        print(
+            f"Lag: {lags[index]:5d} | "
+            f"Frequência: {sample_rate / lags[index]:9.3f} Hz | "
+            f"Correlação: {peak_values[position]:.5f} | "
+            f"Confiável: "
+            f"{peak_values[position] >= correlation_threshold}"
+        )
+
+    print("\n========== PICOS SELECIONADOS ==========")
+
+    for index in reliable_peaks:
+
+        print(
+            f"Lag: {lags[index]:5d} | "
+            f"Frequência: {sample_rate / lags[index]:9.3f} Hz | "
+            f"Correlação: {correlations[index]:.5f}"
+        )
+
     if reliable_peaks.size == 0:
         log("REJEITADO: nenhum pico atingiu o limite de correlação.")
         return None

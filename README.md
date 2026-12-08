@@ -28,6 +28,10 @@ esperada de notas ou alguma frequência não puder ser estimada, será possível
 gravar novamente; três tentativas não reconhecíveis na mesma rodada encerram o
 jogo. Uma sequência reconhecida, mas incorreta, também encerra o jogo. Cada
 sequência correta acrescenta uma nota à próxima rodada e atualiza a pontuação.
+Gravações curtas, silenciosas ou sem notas reconhecíveis mostram uma mensagem
+explicativa e podem ser tentadas novamente. A detecção de silêncio usa o RMS
+absoluto do áudio antes da normalização, com limiar de `0.02` na escala PCM
+normalizada; a segmentação relativa das notas permanece independente.
 Enquanto aguarda uma ação, pressione **Backspace** para iniciar a gravação ou
 **Enter** para ouvir a sequência novamente. O ranking possui listas
 independentes para cada modo.

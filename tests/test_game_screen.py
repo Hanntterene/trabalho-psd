@@ -10,6 +10,7 @@ import pygame
 from scipy.io import wavfile
 
 from audio.analysis import AnalyzedNote
+from audio.recorder import AudioRecorderError
 from ui.jogo_screen import GameScreen
 
 
@@ -169,7 +170,12 @@ class GameScreenActionButtonTests(unittest.TestCase):
             game._finalizar_gravacao()
 
         self.assertEqual(game.etapa, "fim")
-        game.ao_game_over.assert_called_once_with(0, ["DÓ", "RÉ"], None)
+        game.ao_game_over.assert_called_once_with(
+            0,
+            ["DÓ", "RÉ"],
+            None,
+            "Nota não reconhecida: não foi possível identificar a altura",
+        )
 
     def test_recognized_wrong_sequence_ends_the_game(self):
         game = self.make_game()
@@ -194,7 +200,65 @@ class GameScreenActionButtonTests(unittest.TestCase):
             0,
             ["DÓ", "RÉ"],
             ["DÓ", "MI"],
+            None,
         )
+
+    def test_too_short_recording_is_rejected_with_reason_and_retry(self):
+        sample_rate = 44_100
+        samples = (0.5 * np.sin(
+            2 * np.pi * 440 * np.arange(2_000) / sample_rate
+        ) * 32767).astype(np.int16)
+        game = self.make_game()
+        game.etapa = "gravando"
+
+        with tempfile.TemporaryDirectory() as directory:
+            recording = Path(directory) / "curta.wav"
+            wavfile.write(recording, sample_rate, samples)
+            game.gravador.stop.return_value = recording
+            with contextlib.redirect_stdout(io.StringIO()):
+                game._finalizar_gravacao()
+
+        self.assertEqual(game.etapa, "aguardando_escolha")
+        self.assertEqual(game.tentativas_nao_reconheciveis, 1)
+        self.assertIn("curto demais", game.mensagem)
+        self.assertIn("GRAVE NOVAMENTE", game.mensagem)
+        game.ao_game_over.assert_not_called()
+
+    def test_empty_capture_is_counted_as_unrecognized_and_can_be_retried(self):
+        game = self.make_game()
+        game.etapa = "gravando"
+        game.gravador.stop.side_effect = AudioRecorderError(
+            "A gravação não recebeu amostras de áudio."
+        )
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            game._finalizar_gravacao()
+
+        self.assertEqual(game.etapa, "aguardando_escolha")
+        self.assertEqual(game.tentativas_nao_reconheciveis, 1)
+        self.assertIn("curta demais", game.mensagem)
+        self.assertIn("GRAVE NOVAMENTE", game.mensagem)
+        game.ao_game_over.assert_not_called()
+
+    def test_quiet_recording_is_rejected_as_silence_with_retry(self):
+        sample_rate = 44_100
+        time_axis = np.arange(sample_rate // 2) / sample_rate
+        samples = (0.01 * np.sin(2 * np.pi * 440 * time_axis) * 32767)
+        game = self.make_game()
+        game.etapa = "gravando"
+
+        with tempfile.TemporaryDirectory() as directory:
+            recording = Path(directory) / "silencio.wav"
+            wavfile.write(recording, sample_rate, samples.astype(np.int16))
+            game.gravador.stop.return_value = recording
+            with contextlib.redirect_stdout(io.StringIO()):
+                game._finalizar_gravacao()
+
+        self.assertEqual(game.etapa, "aguardando_escolha")
+        self.assertEqual(game.tentativas_nao_reconheciveis, 1)
+        self.assertIn("volume muito baixo ou silêncio", game.mensagem)
+        self.assertIn("GRAVE NOVAMENTE", game.mensagem)
+        game.ao_game_over.assert_not_called()
 
     def test_pcm_recording_runs_through_real_analyzer_and_advances(self):
         sample_rate = 44_100

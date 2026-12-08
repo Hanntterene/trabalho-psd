@@ -36,11 +36,12 @@ def main():
         tela_atual = GameScreen(
             tela,
             lambda: voltar_para_home(),
-            lambda pontuacao, esperada, tocada: abrir_game_over(
+            lambda pontuacao, esperada, tocada, motivo_fim=None: abrir_game_over(
                 pontuacao,
                 modo,
                 esperada,
                 tocada,
+                motivo_fim,
             ),
             modo=modo,
         )
@@ -50,6 +51,7 @@ def main():
         modo="facil",
         sequencia_esperada=None,
         sequencia_tocada=None,
+        motivo_fim=None,
     ):
         nonlocal tela_atual
         tela_atual = GameOverScreen(
@@ -59,6 +61,7 @@ def main():
             modo=modo,
             sequencia_esperada=sequencia_esperada,
             sequencia_tocada=sequencia_tocada,
+            motivo_fim=motivo_fim,
         )
 
     def voltar_para_home():
