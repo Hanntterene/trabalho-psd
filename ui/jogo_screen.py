@@ -1,8 +1,11 @@
 from pathlib import Path
 import random
 
+import numpy as np
 import pygame
+from scipy.io import wavfile
 
+from audio.analysis import analyze_audio
 from audio.recorder import AudioRecorder, AudioRecorderError
 from backend.notes import NotePlayer
 
@@ -19,15 +22,21 @@ class GameScreen:
     TEXTO_BOTAO_TOCAR = "TOCAR AGORA"
     TEXTO_BOTAO_FINALIZAR = "TERMINEI"
     NOTAS = ("DÓ", "RÉ", "MI", "FÁ", "SOL", "LÁ", "SI")
-    TECLAS_NOTAS = {
-        pygame.K_a: "DÓ",
-        pygame.K_s: "RÉ",
-        pygame.K_d: "MI",
-        pygame.K_f: "FÁ",
-        pygame.K_g: "SOL",
-        pygame.K_h: "LÁ",
-        pygame.K_j: "SI",
+    NOTAS_POR_CLASSE = {
+        "C": "DÓ",
+        "C#": "DÓ#",
+        "D": "RÉ",
+        "D#": "RÉ#",
+        "E": "MI",
+        "F": "FÁ",
+        "F#": "FÁ#",
+        "G": "SOL",
+        "G#": "SOL#",
+        "A": "LÁ",
+        "A#": "LÁ#",
+        "B": "SI",
     }
+    MAX_TENTATIVAS_NAO_RECONHECIVEIS = 3
 
     def __init__(self, tela, ao_voltar, ao_game_over):
         self.tela = tela
@@ -111,6 +120,7 @@ class GameScreen:
         self.jogada_atual = 0
         self.rodada = 1
         self.sequencias_acertadas = 0
+        self.tentativas_nao_reconheciveis = 0
 
     def handle_events(self, eventos):
         for evento in eventos:
@@ -137,10 +147,6 @@ class GameScreen:
                 ):
                     self._finalizar_gravacao()
                     return
-            elif evento.type == pygame.KEYDOWN:
-                nota = self.TECLAS_NOTAS.get(evento.key)
-                if nota is not None:
-                    self._receber_jogada(nota)
 
     def update(self):
         agora = pygame.time.get_ticks()
@@ -174,30 +180,13 @@ class GameScreen:
                 self.nota_exibida = None
                 self.mensagem = "ESCOLHA UMA OPÇÃO"
 
-    def _receber_jogada(self, nota):
-        if self.etapa != "aguardando_jogada":
-            return
-
-        self.audio.tocar(nota)
-        nota_esperada = self.sequencia[self.jogada_atual]
-        if nota != nota_esperada:
-            self.etapa = "erro"
-            self.mensagem = f"ERRO: ERA {nota_esperada}"
-            return
-
-        self.jogada_atual += 1
-        if self.jogada_atual < len(self.sequencia):
-            self.mensagem = "CERTO"
-            return
-
-        self._finalizar_jogada_simulada()
-
-    def _finalizar_jogada_simulada(self):
+    def _avancar_rodada(self):
         self.sequencias_acertadas += 1
         self.sequencia.append(random.choice(self.NOTAS))
         self.rodada += 1
         self.indice_reproducao = 0
         self.jogada_atual = 0
+        self.tentativas_nao_reconheciveis = 0
         self._iniciar_reproducao(pygame.time.get_ticks())
 
     def _iniciar_reproducao(self, agora):
@@ -233,8 +222,68 @@ class GameScreen:
 
         self.etapa = "aguardando_escolha"
         self.inicio_etapa = pygame.time.get_ticks()
-        self.mensagem = "GRAVAÇÃO SALVA"
         print(f"Gravação salva em: {arquivo}")
+
+        try:
+            sample_rate, recorded_samples = wavfile.read(arquivo)
+            if recorded_samples.ndim != 1:
+                raise ValueError("A gravação não está em mono.")
+            if not np.issubdtype(recorded_samples.dtype, np.integer):
+                raise ValueError("A gravação não está em PCM inteiro.")
+
+            samples = recorded_samples.astype(np.float32)
+            integer_info = np.iinfo(recorded_samples.dtype)
+            samples /= float(
+                max(abs(integer_info.min), integer_info.max)
+            )
+            notes = analyze_audio(samples, sample_rate)
+        except (OSError, ValueError) as error:
+            self.mensagem = "FALHA NA ANÁLISE — TENTE NOVAMENTE"
+            print(f"Não foi possível analisar a gravação: {error}")
+            return
+
+        if not self._sequencia_foi_reconhecida(notes):
+            self._registrar_tentativa_nao_reconhecivel()
+            return
+
+        sequencia_tocada = [
+            self.NOTAS_POR_CLASSE[note.note_name] for note in notes
+        ]
+        print(f"Sequência reconhecida: {sequencia_tocada}")
+        if sequencia_tocada != self.sequencia:
+            self.etapa = "fim"
+            self.mensagem = "SEQUÊNCIA INCORRETA"
+            self.ao_game_over(self.sequencias_acertadas)
+            return
+
+        self.mensagem = "SEQUÊNCIA CORRETA"
+        self._avancar_rodada()
+
+    def _sequencia_foi_reconhecida(self, notes):
+        if len(notes) != len(self.sequencia):
+            return False
+        return all(
+            note.frequency_hz is not None
+            and note.note_name in self.NOTAS_POR_CLASSE
+            for note in notes
+        )
+
+    def _registrar_tentativa_nao_reconhecivel(self):
+        self.tentativas_nao_reconheciveis += 1
+        if (
+            self.tentativas_nao_reconheciveis
+            >= self.MAX_TENTATIVAS_NAO_RECONHECIVEIS
+        ):
+            self.etapa = "fim"
+            self.mensagem = "FIM DE JOGO"
+            self.ao_game_over(self.sequencias_acertadas)
+            return
+
+        self.mensagem = (
+            "NOTAS NÃO RECONHECIDAS "
+            f"({self.tentativas_nao_reconheciveis}/"
+            f"{self.MAX_TENTATIVAS_NAO_RECONHECIVEIS})"
+        )
 
     def cancel_capture(self):
         self.gravador.cancel()

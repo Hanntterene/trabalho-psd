@@ -70,7 +70,7 @@ class GameOverScreen:
         indice_borda = (pygame.time.get_ticks() // 150) % len(self.bordas)
         self.tela.blit(self.bordas[indice_borda], (0, 0))
 
-        titulo = self.fonte_titulo.render("PARABÉNS!", True, (0, 0, 0))
+        titulo = self.fonte_titulo.render("FIM DE JOGO", True, (0, 0, 0))
         self.tela.blit(
             titulo,
             titulo.get_rect(center=(self.tela.get_width() // 2, 95)),
