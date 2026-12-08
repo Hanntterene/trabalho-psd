@@ -66,7 +66,7 @@ class GameScreen:
                 destino.append(pygame.transform.scale(imagem, tamanho))
 
         for caminho in sorted(
-            (ASSETS / "images" / "border" / "cat guitar").glob("catg*.png")
+            (ASSETS / "images" / "cat guitar").glob("catg*.jpg")
         ):
             imagem = pygame.image.load(str(caminho)).convert_alpha()
             self.gatos.append(pygame.transform.smoothscale(imagem, (400, 300)))

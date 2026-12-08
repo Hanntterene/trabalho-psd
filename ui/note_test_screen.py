@@ -1,7 +1,10 @@
 from pathlib import Path
 
 import pygame
+from scipy.io.wavfile import read
 
+from audio.analysis import analyze_audio
+from audio.recorder import AudioRecorder, AudioRecorderError
 from backend.notes import NOTE_NAMES, NotePlayer
 
 
@@ -10,25 +13,42 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 class NoteTestScreen:
     TAMANHO_BOTAO = 180
-    DURACAO_TOQUE_AGORA_MS = 3000
     NOTAS = NOTE_NAMES
+    NOTE_LABELS = {
+        "C": "DÓ",
+        "C#": "DÓ#",
+        "D": "RÉ",
+        "D#": "RÉ#",
+        "E": "MI",
+        "F": "FÁ",
+        "F#": "FÁ#",
+        "G": "SOL",
+        "G#": "SOL#",
+        "A": "LÁ",
+        "A#": "LÁ#",
+        "B": "SI",
+    }
 
     def __init__(self, tela, ao_voltar):
         self.tela = tela
         self.ao_voltar = ao_voltar
         self.audio = NotePlayer()
+        self.gravador = AudioRecorder()
         self.intervalo = 150
+        self.etapa = "selecionando"
+        self.nota_esperada = None
+        self.mensagem = None
+        self.fim_audio = 0
 
         self.fonte_titulo = pygame.font.SysFont("impact", 58)
         self.fonte_titulo.set_bold(True)
         self.fonte_nota = pygame.font.SysFont("impact", 48)
         self.fonte_nota.set_bold(True)
         self.fonte_instrucao = pygame.font.SysFont("impact", 28)
-        self.fonte_status = pygame.font.SysFont("impact", 34)
+        self.fonte_status = pygame.font.SysFont("impact", 30)
         self.fonte_status.set_bold(True)
-        self.etapa_prompt = None
-        self.fim_etapa_prompt = 0
-        self.fim_toque_agora = 0
+        self.fonte_botao = pygame.font.SysFont("impact", 18)
+        self.fonte_botao.set_bold(True)
 
         self.bordas = []
         for caminho in sorted((ASSETS / "images" / "border").glob("border*.png")):
@@ -55,6 +75,15 @@ class NoteTestScreen:
             imagem = pygame.image.load(str(caminho)).convert_alpha()
             self.x_frames.append(pygame.transform.smoothscale(imagem, (45, 45)))
 
+        caminho_botao = ASSETS / "images" / "buttom" / "button.png"
+        imagem_botao = pygame.image.load(str(caminho_botao)).convert_alpha()
+        self.img_botao_acao = pygame.transform.smoothscale(
+            imagem_botao,
+            (280, 62),
+        )
+        self.botao_acao = self.img_botao_acao.get_rect(
+            center=(self.tela.get_width() // 2, 680),
+        )
         self.botoes = self._criar_botoes()
         self.botao_voltar = self.x_frames[0].get_rect(
             topright=(self.tela.get_width() - 20, 20),
@@ -79,38 +108,99 @@ class NoteTestScreen:
 
     def handle_events(self, eventos):
         for evento in eventos:
-            if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
-                if self.botao_voltar.collidepoint(evento.pos):
-                    self.ao_voltar()
+            if evento.type != pygame.MOUSEBUTTONDOWN or evento.button != 1:
+                continue
+
+            if self.botao_voltar.collidepoint(evento.pos):
+                self.cancel_capture()
+                self.ao_voltar()
+                return
+
+            if self.etapa in ("aguardando_toque", "gravando"):
+                if self.botao_acao.collidepoint(evento.pos):
+                    if self.etapa == "aguardando_toque":
+                        self._iniciar_gravacao()
+                    else:
+                        self._finalizar_gravacao()
                     return
 
+            if self.etapa in ("selecionando", "resultado"):
                 for nota, botao in zip(self.NOTAS, self.botoes):
                     if botao.collidepoint(evento.pos):
-                        self.audio.tocar(nota)
-                        agora = pygame.time.get_ticks()
-                        duracao_som = round(
-                            self.audio.sons[nota].get_length() * 1000,
-                        )
-                        self.etapa_prompt = "ouca"
-                        self.fim_etapa_prompt = agora + duracao_som
-                        self.fim_toque_agora = (
-                            self.fim_etapa_prompt + self.DURACAO_TOQUE_AGORA_MS
-                        )
-                        break
+                        self._tocar_nota(nota)
+                        return
+
+    def _tocar_nota(self, nota):
+        self.nota_esperada = nota
+        self.mensagem = None
+        self.audio.tocar(nota)
+        duracao = round(self.audio.sons[nota].get_length() * 1000)
+        self.fim_audio = pygame.time.get_ticks() + duracao
+        self.etapa = "ouvindo"
 
     def update(self):
-        agora = pygame.time.get_ticks()
-        if self.etapa_prompt == "ouca" and agora >= self.fim_etapa_prompt:
-            if agora >= self.fim_toque_agora:
-                self.etapa_prompt = None
+        if self.etapa == "ouvindo" and pygame.time.get_ticks() >= self.fim_audio:
+            self.etapa = "aguardando_toque"
+
+    def _iniciar_gravacao(self):
+        try:
+            self.gravador.start()
+        except AudioRecorderError as error:
+            self.mensagem = "MICROFONE INDISPONÍVEL"
+            print(f"Erro ao iniciar gravação: {error}")
+            return
+
+        self.etapa = "gravando"
+        self.mensagem = None
+
+    def _finalizar_gravacao(self):
+        try:
+            arquivo = self.gravador.stop()
+            sample_rate, samples = read(arquivo)
+            notas = analyze_audio(samples, sample_rate)
+        except AudioRecorderError as error:
+            self.mensagem = "FALHA NA GRAVAÇÃO"
+            print(f"Erro ao finalizar gravação: {error}")
+            self.etapa = "aguardando_toque"
+            return
+        except (OSError, ValueError) as error:
+            self.mensagem = "NÃO FOI POSSÍVEL ANALISAR O ÁUDIO"
+            print(f"Erro ao analisar gravação: {error}")
+            self.etapa = "resultado"
+            return
+
+        notas_detectadas = [
+            nota
+            for nota in notas
+            if nota.note_name is not None
+        ]
+        if not notas_detectadas:
+            self.mensagem = "NÃO FOI POSSÍVEL IDENTIFICAR A NOTA"
+            self.etapa = "resultado"
+            return
+
+        nomes = [
+            self.NOTE_LABELS.get(nota.note_name, nota.note_name)
+            for nota in notas_detectadas
+        ]
+        if len(notas_detectadas) == 1:
+            nota_detectada = nomes[0]
+            frequencia = notas_detectadas[0].frequency_hz
+            if nota_detectada == self.nota_esperada:
+                self.mensagem = (
+                    f"CORRETO: {nota_detectada} ({frequencia:.1f} HZ)"
+                )
             else:
-                self.etapa_prompt = "toque_agora"
-                self.fim_etapa_prompt = self.fim_toque_agora
-        elif (
-            self.etapa_prompt == "toque_agora"
-            and agora >= self.fim_etapa_prompt
-        ):
-            self.etapa_prompt = None
+                self.mensagem = (
+                    f"ESPERADA {self.nota_esperada}; "
+                    f"DETECTADA {nota_detectada}"
+                )
+        else:
+            self.mensagem = f"NOTAS DETECTADAS: {', '.join(nomes)}"
+        self.etapa = "resultado"
+
+    def cancel_capture(self):
+        self.gravador.cancel()
 
     def draw(self):
         self.tela.fill((255, 255, 255))
@@ -128,8 +218,15 @@ class NoteTestScreen:
             ),
         )
 
+        instrucoes = {
+            "selecionando": "ESCOLHA A NOTA QUE O GATO VAI TOCAR",
+            "ouvindo": "OUÇA A NOTA",
+            "aguardando_toque": "AGORA TOQUE A MESMA NOTA",
+            "gravando": "TOQUE A NOTA E CLIQUE EM TERMINEI",
+            "resultado": "CLIQUE EM OUTRA NOTA PARA TESTAR",
+        }
         instrucao = self.fonte_instrucao.render(
-            "CLIQUE EM UMA NOTA PARA TESTÁ-LA",
+            instrucoes[self.etapa],
             True,
             (0, 0, 0),
         )
@@ -145,17 +242,36 @@ class NoteTestScreen:
             texto = self.fonte_nota.render(nota, True, (0, 0, 0))
             self.tela.blit(texto, texto.get_rect(center=botao.center))
 
-        if self.etapa_prompt == "ouca":
-            texto_ouca = self.fonte_status.render("OUÇA", True, (0, 0, 0))
-            self.tela.blit(
-                texto_ouca,
-                texto_ouca.get_rect(center=(self.tela.get_width() // 2, 620)),
+        if self.etapa in ("aguardando_toque", "gravando"):
+            texto_botao = (
+                "TERMINEI" if self.etapa == "gravando" else "TOCAR A SUA NOTA"
             )
-        elif self.etapa_prompt == "toque_agora":
-            texto_tocar = self.fonte_status.render("TOQUE AGORA", True, (0, 0, 0))
+            self.tela.blit(self.img_botao_acao, self.botao_acao)
+            imagem_texto = self.fonte_botao.render(
+                texto_botao,
+                True,
+                (0, 0, 0),
+            )
             self.tela.blit(
-                texto_tocar,
-                texto_tocar.get_rect(center=(self.tela.get_width() // 2, 665)),
+                imagem_texto,
+                imagem_texto.get_rect(center=self.botao_acao.center),
+            )
+
+        if self.mensagem is not None:
+            texto_resultado = self.fonte_status.render(
+                self.mensagem,
+                True,
+                (0, 0, 0),
+            )
+            self.tela.blit(
+                texto_resultado,
+                texto_resultado.get_rect(
+                    center=(
+                        self.tela.get_width() // 2,
+                        620 if self.etapa in ("aguardando_toque", "gravando")
+                        else 670,
+                    ),
+                ),
             )
 
         indice_x = (agora // self.intervalo) % len(self.x_frames)
