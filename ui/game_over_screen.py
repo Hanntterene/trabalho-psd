@@ -9,21 +9,51 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 
 class GameOverScreen:
-    def __init__(self, tela, pontuacao, ao_voltar):
+    def __init__(
+        self,
+        tela,
+        pontuacao,
+        ao_voltar,
+        modo="facil",
+        sequencia_esperada=None,
+        sequencia_tocada=None,
+    ):
         self.tela = tela
         self.pontuacao = pontuacao
         self.ao_voltar = ao_voltar
+        self.modo = modo
+        self.sequencia_esperada = sequencia_esperada or []
+        self.sequencia_tocada = sequencia_tocada
         self.nome = ""
 
         self.fonte_titulo = pygame.font.SysFont("impact", 48)
         self.fonte_texto = pygame.font.SysFont("impact", 30)
+        self.fonte_sequencia = pygame.font.SysFont("impact", 24)
         self.fonte_botao = pygame.font.SysFont("impact", 34)
 
         largura, altura = self.tela.get_size()
-        self.area_gato = pygame.Rect(0, 0, 300, 190)
-        self.area_gato.center = (largura // 2, 355)
+        self.area_gato = pygame.Rect(0, 0, 450, 250)
+        self.area_gato.center = (largura // 2, 335)
+        self.texto_sequencia_esperada = self._criar_texto_sequencia(
+            "Esperada",
+            self.sequencia_esperada,
+        )
+        self.texto_sequencia_tocada = self._criar_texto_sequencia(
+            "Tocada",
+            self.sequencia_tocada,
+        )
+        caminho_gato = ASSETS / "images" / "gato_perdeu" / "gatoloser.webp"
+        imagem_gato = pygame.image.load(str(caminho_gato)).convert_alpha()
+        tamanho_gato = imagem_gato.get_rect().fit(self.area_gato)
+        self.imagem_gato = pygame.transform.smoothscale(
+            imagem_gato,
+            tamanho_gato.size,
+        )
+        self.area_imagem_gato = self.imagem_gato.get_rect(
+            center=self.area_gato.center,
+        )
         self.caixa_nome = pygame.Rect(0, 0, 470, 52)
-        self.caixa_nome.center = (largura // 2, 535)
+        self.caixa_nome.center = (largura // 2, 550)
 
         caminho_botao = ASSETS / "images" / "buttom" / "button.png"
         imagem_botao = pygame.image.load(str(caminho_botao)).convert_alpha()
@@ -73,7 +103,7 @@ class GameOverScreen:
         titulo = self.fonte_titulo.render("FIM DE JOGO", True, (0, 0, 0))
         self.tela.blit(
             titulo,
-            titulo.get_rect(center=(self.tela.get_width() // 2, 95)),
+            titulo.get_rect(center=(self.tela.get_width() // 2, 60)),
         )
 
         texto_pontuacao = self.fonte_texto.render(
@@ -83,19 +113,22 @@ class GameOverScreen:
         )
         self.tela.blit(
             texto_pontuacao,
-            texto_pontuacao.get_rect(center=(self.tela.get_width() // 2, 165)),
-        )
-
-        pygame.draw.rect(self.tela, (0, 0, 0), self.area_gato, width=3)
-        indicacao_gato = self.fonte_texto.render(
-            "Imagem do gato",
-            True,
-            (0, 0, 0),
+            texto_pontuacao.get_rect(center=(self.tela.get_width() // 2, 120)),
         )
         self.tela.blit(
-            indicacao_gato,
-            indicacao_gato.get_rect(center=self.area_gato.center),
+            self.texto_sequencia_esperada,
+            self.texto_sequencia_esperada.get_rect(
+                center=(self.tela.get_width() // 2, 160),
+            ),
         )
+        self.tela.blit(
+            self.texto_sequencia_tocada,
+            self.texto_sequencia_tocada.get_rect(
+                center=(self.tela.get_width() // 2, 190),
+            ),
+        )
+
+        self.tela.blit(self.imagem_gato, self.area_imagem_gato)
 
         instrucao = self.fonte_texto.render(
             "Digite seu nome se quiser salvar no ranking",
@@ -104,7 +137,7 @@ class GameOverScreen:
         )
         self.tela.blit(
             instrucao,
-            instrucao.get_rect(center=(self.tela.get_width() // 2, 480)),
+            instrucao.get_rect(center=(self.tela.get_width() // 2, 495)),
         )
 
         pygame.draw.rect(self.tela, (0, 0, 0), self.caixa_nome, width=2)
@@ -123,10 +156,27 @@ class GameOverScreen:
             texto_botao.get_rect(center=self.botao_voltar.center),
         )
 
+    def _criar_texto_sequencia(self, titulo, sequencia):
+        if sequencia is None:
+            notas = "Não reconhecida"
+        elif sequencia:
+            notas = " - ".join(sequencia)
+        else:
+            notas = "—"
+
+        texto = f"{titulo}: {notas}"
+        tamanho_fonte = 24
+        largura_maxima = self.tela.get_width() - 40
+        fonte = self.fonte_sequencia
+        while fonte.size(texto)[0] > largura_maxima and tamanho_fonte > 16:
+            tamanho_fonte -= 2
+            fonte = pygame.font.SysFont("impact", tamanho_fonte)
+        return fonte.render(texto, True, (0, 0, 0))
+
     def _voltar_ao_menu(self):
         nome = self.nome.strip()
         if nome:
-            salvar_pontuacao(nome, self.pontuacao)
+            salvar_pontuacao(nome, self.pontuacao, self.modo)
 
         pygame.key.stop_text_input()
         self.ao_voltar()

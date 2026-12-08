@@ -16,6 +16,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 class GameScreen:
     """Tela do jogo musical e controlador da sequência de notas."""
 
+    DURACAO_PREPARACAO = 3000
     DURACAO_NOTA = 1000
     PAUSA_ENTRE_NOTAS = 500
     TEXTO_BOTAO_OUVIR = "OUVIR NOVAMENTE"
@@ -38,10 +39,12 @@ class GameScreen:
     }
     MAX_TENTATIVAS_NAO_RECONHECIVEIS = 3
 
-    def __init__(self, tela, ao_voltar, ao_game_over):
+    def __init__(self, tela, ao_voltar, ao_game_over, modo="facil"):
         self.tela = tela
         self.ao_voltar = ao_voltar
         self.ao_game_over = ao_game_over
+        self.modo = modo
+        self.modo_dificil = modo == "dificil"
         self.audio = NotePlayer()
         self.gravador = AudioRecorder()
         self.intervalo_x = 150
@@ -91,9 +94,21 @@ class GameScreen:
         )
         self.fonte_botao_acao = pygame.font.SysFont("impact", 18)
         self.fonte_botao_acao.set_bold(True)
-        self.botao_ouvir = self.img_botao_acao.get_rect(center=(590, 650))
-        self.botao_tocar = self.img_botao_acao.get_rect(center=(810, 650))
-        self.botao_terminar = self.img_botao_acao.get_rect(center=(700, 650))
+        centro_x = self.tela.get_width() // 2
+        if self.modo_dificil:
+            self.botao_ouvir = self.img_botao_acao.get_rect(
+                center=(centro_x - 110, 620),
+            )
+            self.botao_tocar = self.img_botao_acao.get_rect(
+                center=(centro_x + 110, 620),
+            )
+            self.botao_terminar = self.img_botao_acao.get_rect(
+                center=(centro_x, 620),
+            )
+        else:
+            self.botao_ouvir = self.img_botao_acao.get_rect(center=(590, 650))
+            self.botao_tocar = self.img_botao_acao.get_rect(center=(810, 650))
+            self.botao_terminar = self.img_botao_acao.get_rect(center=(700, 650))
         self.fonte_teste = pygame.font.SysFont("impact", 24)
         self.botao_perder = self.fonte_teste.render(
             "perder o jogo",
@@ -121,13 +136,32 @@ class GameScreen:
         self.rodada = 1
         self.sequencias_acertadas = 0
         self.tentativas_nao_reconheciveis = 0
+        self.gravacao_solicitada = False
 
     def handle_events(self, eventos):
         for evento in eventos:
+            if evento.type == pygame.KEYDOWN:
+                if evento.key == pygame.K_BACKSPACE:
+                    if self.etapa == "aguardando_escolha":
+                        self._iniciar_jogada(pygame.time.get_ticks())
+                    elif self.etapa in (
+                        "preparacao",
+                        "reproduzindo",
+                        "pausa_reproducao",
+                    ):
+                        self.gravacao_solicitada = True
+                    return
+                if (
+                    self.etapa == "aguardando_escolha"
+                    and evento.key in (pygame.K_RETURN, pygame.K_KP_ENTER)
+                ):
+                    self._iniciar_reproducao(pygame.time.get_ticks())
+                    return
+
             if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
                 if self.botao_perder.collidepoint(evento.pos):
                     self.cancel_capture()
-                    self.ao_game_over(self.sequencias_acertadas)
+                    self._encerrar_jogo()
                     return
                 if self.botao_voltar.collidepoint(evento.pos):
                     self.cancel_capture()
@@ -153,7 +187,7 @@ class GameScreen:
         tempo_decorrido = agora - self.inicio_etapa
 
         if self.etapa == "preparacao":
-            if tempo_decorrido >= 5000:
+            if tempo_decorrido >= self.DURACAO_PREPARACAO:
                 self._iniciar_reproducao(agora)
         elif self.etapa == "reproduzindo" and tempo_decorrido >= self.DURACAO_NOTA:
             if self.indice_reproducao < len(self.sequencia) - 1:
@@ -180,6 +214,9 @@ class GameScreen:
                 self.nota_exibida = None
                 self.mensagem = "ESCOLHA UMA OPÇÃO"
 
+        if self.gravacao_solicitada and self.etapa == "aguardando_escolha":
+            self._iniciar_jogada(agora)
+
     def _avancar_rodada(self):
         self.sequencias_acertadas += 1
         self.sequencia.append(random.choice(self.NOTAS))
@@ -197,6 +234,7 @@ class GameScreen:
         self.mensagem = "OUÇA"
 
     def _iniciar_jogada(self, agora):
+        self.gravacao_solicitada = False
         try:
             self.gravador.start()
         except AudioRecorderError as error:
@@ -251,9 +289,8 @@ class GameScreen:
         ]
         print(f"Sequência reconhecida: {sequencia_tocada}")
         if sequencia_tocada != self.sequencia:
-            self.etapa = "fim"
             self.mensagem = "SEQUÊNCIA INCORRETA"
-            self.ao_game_over(self.sequencias_acertadas)
+            self._encerrar_jogo(sequencia_tocada)
             return
 
         self.mensagem = "SEQUÊNCIA CORRETA"
@@ -274,9 +311,8 @@ class GameScreen:
             self.tentativas_nao_reconheciveis
             >= self.MAX_TENTATIVAS_NAO_RECONHECIVEIS
         ):
-            self.etapa = "fim"
             self.mensagem = "FIM DE JOGO"
-            self.ao_game_over(self.sequencias_acertadas)
+            self._encerrar_jogo()
             return
 
         self.mensagem = (
@@ -285,11 +321,22 @@ class GameScreen:
             f"{self.MAX_TENTATIVAS_NAO_RECONHECIVEIS})"
         )
 
+    def _encerrar_jogo(self, sequencia_tocada=None):
+        self.etapa = "fim"
+        self.gravacao_solicitada = False
+        self.ao_game_over(
+            self.sequencias_acertadas,
+            self.sequencia.copy(),
+            sequencia_tocada,
+        )
+
     def cancel_capture(self):
         self.gravador.cancel()
 
     def _exibir_nota(self, nota):
         self.nota_exibida = nota
+        nome_modo = "difícil" if self.modo_dificil else "fácil"
+        print(f"Nota tocada (jogo {nome_modo}): {nota}")
         self.audio.tocar(nota)
 
     def draw(self, tela):
@@ -299,10 +346,11 @@ class GameScreen:
         indice_borda = (agora // self.intervalo) % len(self.bordas)
         tela.blit(self.bordas[indice_borda], (0, 0))
 
-        indice_notas = (agora // self.intervalo) % len(self.bordas_notas)
-        area = pygame.Rect(470, 245, 460, 370)
-        moldura = self.bordas_notas[indice_notas]
-        tela.blit(moldura, moldura.get_rect(center=area.center))
+        if not self.modo_dificil:
+            indice_notas = (agora // self.intervalo) % len(self.bordas_notas)
+            area = pygame.Rect(470, 245, 460, 370)
+            moldura = self.bordas_notas[indice_notas]
+            tela.blit(moldura, moldura.get_rect(center=area.center))
 
         self._desenhar_progresso(tela, agora)
         self._desenhar_status(tela)
@@ -343,9 +391,9 @@ class GameScreen:
     def _desenhar_progresso(self, tela, agora):
         numero_preparacao = None
         if self.etapa == "preparacao":
-            numero_preparacao = 5 - min(
+            numero_preparacao = 3 - min(
                 (agora - self.inicio_etapa) // 1000,
-                4,
+                2,
             )
 
         numero_atual = numero_preparacao or min(self.rodada, 5)
@@ -359,6 +407,9 @@ class GameScreen:
         )
 
     def _desenhar_area_notas(self, tela, agora):
+        if self.modo_dificil:
+            return
+
         area = pygame.Rect(470, 245, 460, 370)
 
         if self.nota_exibida is not None:
@@ -375,11 +426,22 @@ class GameScreen:
         else:
             indice = 0
         gato = self.gatos[indice]
-        tela.blit(gato, gato.get_rect(center=(245, 455)))
+        centro = (
+            (tela.get_width() // 2, 400)
+            if self.modo_dificil
+            else (245, 455)
+        )
+        tela.blit(gato, gato.get_rect(center=centro))
 
     def _desenhar_status(self, tela):
-        status = self.fonte_status.render(self.mensagem, True, (0, 0, 0))
-        tela.blit(status, status.get_rect(center=(700, 195)))
+        mensagem = (
+            "GRAVAÇÃO APÓS A SEQUÊNCIA"
+            if self.gravacao_solicitada
+            else self.mensagem
+        )
+        status = self.fonte_status.render(mensagem, True, (0, 0, 0))
+        centro_x = tela.get_width() // 2 if self.modo_dificil else 700
+        tela.blit(status, status.get_rect(center=(centro_x, 195)))
 
     def _desenhar_ranking(self, tela):
         ranking = self.fonte_ranking.render(

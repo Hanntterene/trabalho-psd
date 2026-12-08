@@ -4,6 +4,7 @@ import pygame
 
 from ui.jogo_screen import GameScreen
 from ui.game_over_screen import GameOverScreen
+from ui.game_mode_screen import GameModeScreen
 from ui.home_screen import HomeScreen
 from ui.note_test_screen import NoteTestScreen
 from ui.ranking_screen import RankingScreen
@@ -20,19 +21,45 @@ def main():
     def abrir_tela(opcao):
         nonlocal tela_atual
         if opcao == "JOGAR":
-            tela_atual = GameScreen(
+            tela_atual = GameModeScreen(
                 tela,
-                lambda: voltar_para_home(),
-                abrir_game_over,
+                abrir_jogo,
+                voltar_para_home,
             )
         elif opcao == "RANKING":
             tela_atual = RankingScreen(tela, voltar_para_home)
         elif opcao == "TESTAR NOTAS":
             tela_atual = NoteTestScreen(tela, voltar_para_home)
 
-    def abrir_game_over(pontuacao):
+    def abrir_jogo(modo):
         nonlocal tela_atual
-        tela_atual = GameOverScreen(tela, pontuacao, voltar_para_home)
+        tela_atual = GameScreen(
+            tela,
+            lambda: voltar_para_home(),
+            lambda pontuacao, esperada, tocada: abrir_game_over(
+                pontuacao,
+                modo,
+                esperada,
+                tocada,
+            ),
+            modo=modo,
+        )
+
+    def abrir_game_over(
+        pontuacao,
+        modo="facil",
+        sequencia_esperada=None,
+        sequencia_tocada=None,
+    ):
+        nonlocal tela_atual
+        tela_atual = GameOverScreen(
+            tela,
+            pontuacao,
+            voltar_para_home,
+            modo=modo,
+            sequencia_esperada=sequencia_esperada,
+            sequencia_tocada=sequencia_tocada,
+        )
 
     def voltar_para_home():
         nonlocal tela_atual
@@ -56,6 +83,8 @@ def main():
                     tela_atual = HomeScreen(tela, abrir_tela)
                 elif isinstance(tela_atual, GameOverScreen):
                     pygame.key.stop_text_input()
+                    tela_atual = HomeScreen(tela, abrir_tela)
+                elif isinstance(tela_atual, GameModeScreen):
                     tela_atual = HomeScreen(tela, abrir_tela)
                 elif isinstance(tela_atual, RankingScreen):
                     tela_atual = HomeScreen(tela, abrir_tela)

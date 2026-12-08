@@ -1,3 +1,4 @@
-hanna|3
-yoshbobão|2
-shaolin matador de porco|0
+facil|hanna|5
+facil|yoshbobão|2
+facil|shaolin matador de porco|0
+dificil|hanna|2

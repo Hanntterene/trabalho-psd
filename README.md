@@ -19,14 +19,18 @@ python main.py
 
 ## Como jogar
 
-Ouça a sequência e clique em **TOCAR AGORA** para iniciar a gravação. Toque as
-notas na ordem e clique em **TERMINEI** para analisar a gravação. Faça pequenas
-pausas entre as notas para que a segmentação consiga separá-las. Se a gravação
-não contiver a quantidade esperada de notas ou alguma frequência não puder ser
-estimada, será possível gravar novamente; três tentativas não reconhecíveis na
-mesma rodada encerram o jogo. Uma sequência reconhecida, mas incorreta, também
-encerra o jogo. Cada sequência correta acrescenta uma nota à próxima rodada e
-atualiza a pontuação.
+Escolha **JOGO FÁCIL** para ver as notas tocadas ou **JOGO DIFÍCIL** para
+memorizar a sequência apenas pelo som. Em ambos os modos, clique em
+**TOCAR AGORA** para iniciar a gravação, toque as notas na ordem e clique em
+**TERMINEI** para analisar a gravação. Faça pequenas pausas entre as notas para
+que a segmentação consiga separá-las. Se a gravação não contiver a quantidade
+esperada de notas ou alguma frequência não puder ser estimada, será possível
+gravar novamente; três tentativas não reconhecíveis na mesma rodada encerram o
+jogo. Uma sequência reconhecida, mas incorreta, também encerra o jogo. Cada
+sequência correta acrescenta uma nota à próxima rodada e atualiza a pontuação.
+Enquanto aguarda uma ação, pressione **Backspace** para iniciar a gravação ou
+**Enter** para ouvir a sequência novamente. O ranking possui listas
+independentes para cada modo.
 
 ## Gravar e estimar a frequência fundamental
 

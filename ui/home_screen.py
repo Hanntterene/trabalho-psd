@@ -21,8 +21,17 @@ class HomeScreen:
                         self.botao_selecionado = indice
 
             if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
-                if self.botao_selecionado is not None:
-                    opcao = self.opcoes[self.botao_selecionado]
+                indice = next(
+                    (
+                        indice
+                        for indice, botao in enumerate(self.botoes)
+                        if botao.collidepoint(evento.pos)
+                    ),
+                    None,
+                )
+                if indice is not None:
+                    self.botao_selecionado = indice
+                    opcao = self.opcoes[indice]
                     if self.ao_escolher is not None:
                         self.ao_escolher(opcao)
 
