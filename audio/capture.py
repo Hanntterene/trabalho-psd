@@ -12,7 +12,7 @@ from audio.analysis import analyze_audio
 
 SAMPLE_RATE = 44_100
 CHANNELS = 1
-DURATION_SECONDS = 5.0
+DURATION_SECONDS = 10.0
 RECORDINGS_DIR = Path(__file__).resolve().parent / "gravacoes"
 OUTPUT_FILE = RECORDINGS_DIR / "gravacao_teste.wav"
 
