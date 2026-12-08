@@ -17,6 +17,17 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
+## Como jogar
+
+Ouça a sequência e clique em **TOCAR AGORA** para iniciar a gravação. Toque as
+notas na ordem e clique em **TERMINEI** para analisar a gravação. Faça pequenas
+pausas entre as notas para que a segmentação consiga separá-las. Se a gravação
+não contiver a quantidade esperada de notas ou alguma frequência não puder ser
+estimada, será possível gravar novamente; três tentativas não reconhecíveis na
+mesma rodada encerram o jogo. Uma sequência reconhecida, mas incorreta, também
+encerra o jogo. Cada sequência correta acrescenta uma nota à próxima rodada e
+atualiza a pontuação.
+
 ## Gravar e estimar a frequência fundamental
 
 A ferramenta grava áudio mono por um segundo, aplica um filtro passa-faixa
