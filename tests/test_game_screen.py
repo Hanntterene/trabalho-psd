@@ -50,6 +50,16 @@ class GameScreenActionButtonTests(unittest.TestCase):
     def keypress(self, key):
         return pygame.event.Event(pygame.KEYDOWN, key=key)
 
+    def test_t_text_input_starts_recording(self):
+        game = self.make_game()
+        evento = pygame.event.Event(pygame.TEXTINPUT, text="T")
+
+        with patch("ui.jogo_screen.pygame.time.get_ticks", return_value=1200):
+            game.handle_events([evento])
+
+        self.assertEqual(game.etapa, "gravando")
+        game.gravador.start.assert_called_once_with()
+
     def test_replay_button_replays_same_sequence_from_first_note(self):
         game = self.make_game()
 
@@ -74,15 +84,32 @@ class GameScreenActionButtonTests(unittest.TestCase):
         self.assertIsNone(game.nota_exibida)
         game.gravador.start.assert_called_once_with()
 
-    def test_backspace_starts_recording(self):
+    def test_t_starts_recording(self):
         game = self.make_game()
 
         with patch("ui.jogo_screen.pygame.time.get_ticks", return_value=1200):
-            game.handle_events([self.keypress(pygame.K_BACKSPACE)])
+            game.handle_events([self.keypress(pygame.K_t)])
 
         self.assertEqual(game.etapa, "gravando")
         self.assertEqual(game.mensagem, "GRAVANDO... TOQUE AS NOTAS")
         game.gravador.start.assert_called_once_with()
+
+    def test_t_finishes_recording(self):
+        game = self.make_game()
+        game.etapa = "gravando"
+
+        with patch.object(game, "_finalizar_gravacao") as finalizar:
+            game.handle_events([self.keypress(pygame.K_t)])
+
+        finalizar.assert_called_once_with()
+
+    def test_backspace_does_not_start_recording(self):
+        game = self.make_game()
+
+        game.handle_events([self.keypress(pygame.K_BACKSPACE)])
+
+        self.assertEqual(game.etapa, "aguardando_escolha")
+        game.gravador.start.assert_not_called()
 
     def test_enter_replays_the_sequence(self):
         game = self.make_game()
@@ -100,11 +127,11 @@ class GameScreenActionButtonTests(unittest.TestCase):
         self.assertEqual(game.nota_exibida, "DÓ")
         game.audio.tocar.assert_called_once_with("DÓ")
 
-    def test_backspace_during_playback_starts_recording_after_sequence(self):
+    def test_t_during_playback_starts_recording_after_sequence(self):
         game = self.make_game()
         game.etapa = "reproduzindo"
 
-        game.handle_events([self.keypress(pygame.K_BACKSPACE)])
+        game.handle_events([self.keypress(pygame.K_t)])
 
         self.assertTrue(game.gravacao_solicitada)
         game.gravador.start.assert_not_called()
@@ -116,6 +143,25 @@ class GameScreenActionButtonTests(unittest.TestCase):
         self.assertFalse(game.gravacao_solicitada)
         self.assertEqual(game.etapa, "gravando")
         game.gravador.start.assert_called_once_with()
+
+    def test_long_error_status_stays_inside_the_screen(self):
+        pygame.font.init()
+        game = self.make_game()
+        game.mensagem = (
+            "Gravação não reconhecida: volume muito baixo ou silêncio "
+            "— GRAVE NOVAMENTE (1/3)"
+        )
+        game.fonte_status = pygame.font.SysFont("impact", 42, bold=True)
+        game.modo_dificil = False
+        tela = pygame.Surface((1024, 768))
+        tela.fill((255, 255, 255))
+
+        game._desenhar_status(tela)
+
+        pixels = pygame.surfarray.array3d(tela)
+        x_posicoes = np.where(np.any(pixels < 128, axis=2))[0]
+        self.assertGreaterEqual(x_posicoes.min(), 20)
+        self.assertLess(x_posicoes.max(), tela.get_width() - 20)
 
     def test_finish_button_analyzes_recording_and_advances_on_match(self):
         game = self.make_game()

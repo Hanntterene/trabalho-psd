@@ -23,16 +23,18 @@ Escolha **JOGO FÁCIL** para ver as notas tocadas ou **JOGO DIFÍCIL** para
 memorizar a sequência apenas pelo som. Em ambos os modos, clique em
 **TOCAR AGORA** para iniciar a gravação, toque as notas na ordem e clique em
 **TERMINEI** para analisar a gravação. Faça pequenas pausas entre as notas para
-que a segmentação consiga separá-las. Se a gravação não contiver a quantidade
-esperada de notas ou alguma frequência não puder ser estimada, será possível
-gravar novamente; três tentativas não reconhecíveis na mesma rodada encerram o
-jogo. Uma sequência reconhecida, mas incorreta, também encerra o jogo. Cada
-sequência correta acrescenta uma nota à próxima rodada e atualiza a pontuação.
+que a segmentação consiga separá-las. Para ver as instruções dentro do jogo,
+abra **TUTORIAL** no canto inferior direito do menu. Se a gravação não contiver
+a quantidade esperada de notas ou alguma frequência não puder ser estimada,
+será possível gravar novamente; três tentativas não reconhecíveis na mesma
+rodada encerram o jogo. Uma sequência reconhecida, mas incorreta, também
+encerra o jogo. Cada sequência correta acrescenta uma nota à próxima rodada e
+atualiza a pontuação.
 Gravações curtas, silenciosas ou sem notas reconhecíveis mostram uma mensagem
 explicativa e podem ser tentadas novamente. A detecção de silêncio usa o RMS
 absoluto do áudio antes da normalização, com limiar de `0.02` na escala PCM
 normalizada; a segmentação relativa das notas permanece independente.
-Enquanto aguarda uma ação, pressione **Backspace** para iniciar a gravação ou
+Enquanto aguarda uma ação, pressione **T** para iniciar a gravação ou
 **Enter** para ouvir a sequência novamente. O ranking possui listas
 independentes para cada modo.
 

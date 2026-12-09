@@ -16,6 +16,7 @@ class HomeScreenTests(unittest.TestCase):
             pygame.Rect(60, 0, 20, 20),
         ]
         screen.botao_selecionado = None
+        screen.botao_tutorial = pygame.Rect(60, 60, 1, 1)
         screen.ao_escolher = Mock()
         evento = pygame.event.Event(
             pygame.MOUSEBUTTONDOWN,
@@ -27,6 +28,23 @@ class HomeScreenTests(unittest.TestCase):
 
         screen.ao_escolher.assert_called_once_with("JOGAR")
         self.assertEqual(screen.botao_selecionado, 0)
+
+    def test_clicking_tutorial_button_opens_tutorial(self):
+        screen = HomeScreen.__new__(HomeScreen)
+        screen.opcoes = ["JOGAR", "TESTAR NOTAS", "RANKING"]
+        screen.botoes = [pygame.Rect(0, 0, 20, 20)]
+        screen.botao_selecionado = None
+        screen.botao_tutorial = pygame.Rect(60, 60, 20, 20)
+        screen.ao_escolher = Mock()
+        evento = pygame.event.Event(
+            pygame.MOUSEBUTTONDOWN,
+            button=1,
+            pos=screen.botao_tutorial.center,
+        )
+
+        screen.handle_events([evento])
+
+        screen.ao_escolher.assert_called_once_with("TUTORIAL")
 
 
 if __name__ == "__main__":
