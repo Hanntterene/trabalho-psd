@@ -30,7 +30,7 @@ jogo. Uma sequência reconhecida, mas incorreta, também encerra o jogo. Cada
 sequência correta acrescenta uma nota à próxima rodada e atualiza a pontuação.
 Gravações curtas, silenciosas ou sem notas reconhecíveis mostram uma mensagem
 explicativa e podem ser tentadas novamente. A detecção de silêncio usa o RMS
-absoluto do áudio antes da normalização, com limiar de `0.02` na escala PCM
+absoluto do áudio antes da normalização, com limiar de `0.005` na escala PCM
 normalizada; a segmentação relativa das notas permanece independente.
 Enquanto aguarda uma ação, pressione **Backspace** para iniciar a gravação ou
 **Enter** para ouvir a sequência novamente. O ranking possui listas
@@ -70,9 +70,3 @@ procura fundamentais entre 20 e 5000 Hz. A segmentação usa quadros de 20 ms co
 salto de 10 ms e une pausas menores que 100 ms; os parâmetros podem ser
 ajustados diretamente em `segment_notes`, que retorna pares de índices de
 amostras `(início, fim)`. Essas etapas continuam independentes da interface.
-
-## Testes
-
-```powershell
-python -m unittest discover -s tests
-```

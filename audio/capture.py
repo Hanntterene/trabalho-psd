@@ -90,7 +90,6 @@ def plot_waveform(samples, sample_rate=SAMPLE_RATE):
     plt.tight_layout()
     plt.show()
 
-
 def main():
     try:
         input_device = choose_input_device()

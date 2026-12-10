@@ -3,7 +3,6 @@
 import numpy as np
 from scipy.signal import butter, sosfilt, sosfiltfilt
 
-
 def preprocess_audio(
     samples,
     sample_rate,
