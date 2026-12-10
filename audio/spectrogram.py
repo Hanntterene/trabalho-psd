@@ -1,11 +1,12 @@
-"""Gera um espectrograma de uma gravação do MeowBeat para o artigo.
+"""Gera espectrogramas de gravações do MeowBeat.
 
 Uso:
-    python espectrograma.py audio/gravacoes/gravacao_jogo.wav
-    python espectrograma.py audio/gravacoes/gravacao_jogo.wav --saida figura.png
+    python -m audio.spectrogram audio/gravacoes/gravacao_jogo.wav
+    python -m audio.spectrogram audio/gravacoes/gravacao_jogo.wav --saida figura.png
 """
 
 import argparse
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -32,15 +33,27 @@ def load_wav_mono(path):
     """Lê o WAV, converte para float em [-1, 1] e para mono se precisar."""
     sample_rate, samples = wavfile.read(path)
     if np.issubdtype(samples.dtype, np.integer):
-        samples = samples / np.iinfo(samples.dtype).max
+        limits = np.iinfo(samples.dtype)
+        scale = max(abs(limits.min), abs(limits.max))
+        samples = samples.astype(np.float64) / scale
     samples = np.asarray(samples, dtype=np.float64)
     if samples.ndim == 2:
         samples = samples.mean(axis=1)
     return sample_rate, samples
 
 
-def plot_spectrogram(path, output_path, max_frequency=2000.0):
+def plot_spectrogram(path, output_path=None, max_frequency=2000.0):
+    """Salva o espectrograma e retorna o caminho do arquivo gerado."""
     sample_rate, samples = load_wav_mono(path)
+    if output_path is None:
+        output_path = (
+            Path(__file__).resolve().parent
+            / "espectrogramas"
+            / f"{Path(path).stem}_espectrograma.png"
+        )
+    else:
+        output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Mesmo pipeline do jogo: filtra/normaliza, segmenta e estima f0
     processed = preprocess_audio(samples, sample_rate)
@@ -122,11 +135,13 @@ def plot_spectrogram(path, output_path, max_frequency=2000.0):
     colorbar.set_label("Potência (dB)")
 
     figure.savefig(output_path, dpi=300, bbox_inches="tight")
+    plt.close(figure)
     print(f"Figura salva em {output_path}")
     for start_s, end_s, frequency in notes:
         name = note_label(frequency) if frequency else "-"
         f0_text = f"{frequency:.1f} Hz" if frequency else "não estimada"
         print(f"  {start_s:.2f}-{end_s:.2f} s  {f0_text}  {name}")
+    return output_path
 
 
 def generate_demo_wav(path, snr_db=10.0):
@@ -162,7 +177,7 @@ def generate_demo_wav(path, snr_db=10.0):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("wav", nargs="?")
-    parser.add_argument("--saida", default="espectrograma.png")
+    parser.add_argument("--saida")
     parser.add_argument("--fmax", type=float, default=2000.0)
     parser.add_argument(
         "--demo",

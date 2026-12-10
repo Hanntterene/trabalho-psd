@@ -1,9 +1,9 @@
+"""Estima frequência fundamental por meio de autocorrelação"""
 
 from enum import IntEnum
 
 import numpy as np
 import math
-
 
 class Note(IntEnum):
     DO = 0
@@ -26,7 +26,6 @@ class Note(IntEnum):
             Note.SI: "SI",
         }[self]
 
-
 def estimate_fundamental_frequency(
     samples,
     sample_rate,
@@ -37,25 +36,12 @@ def estimate_fundamental_frequency(
     relative_peak_threshold=0.85,
     debug=True,
 ):
-    """
-    Estima a frequência fundamental utilizando autocorrelação.
-
-    Recursos:
-    - Ajuste adaptativo da frequência mínima.
-    - Seleção de picos pela correlação.
-    - Interpolação parabólica validada.
-    - Diagnóstico das etapas do processamento.
-
-    Retorna None quando não encontra uma estimativa confiável.
-    """
 
     def log(message):
         if debug:
             print(message)
 
-    # --------------------------------------------------
     # 1. VALIDAÇÃO DAS ENTRADAS
-    # --------------------------------------------------
 
     samples = np.asarray(samples, dtype=np.float64)
 
@@ -93,9 +79,7 @@ def estimate_fundamental_frequency(
 
     log(f"Amplitude RMS: {rms:.6f}")
 
-    # --------------------------------------------------
     # 2. AJUSTE ADAPTATIVO DA FREQUÊNCIA MÍNIMA
-    # --------------------------------------------------
 
     min_supported_frequency = (
         min_periods * sample_rate / sample_count
@@ -115,9 +99,7 @@ def estimate_fundamental_frequency(
         log("REJEITADO: segmento insuficiente para a faixa solicitada.")
         return None
 
-    # --------------------------------------------------
     # 3. CÁLCULO DA AUTOCORRELAÇÃO UTILIZANDO FFT
-    # --------------------------------------------------
 
     fft_size = 1 << (2 * sample_count - 1).bit_length()
 
@@ -127,9 +109,7 @@ def estimate_fundamental_frequency(
         spectrum * np.conjugate(spectrum)
     )[:sample_count]
 
-    # --------------------------------------------------
     # 4. NORMALIZAÇÃO DA AUTOCORRELAÇÃO
-    # --------------------------------------------------
 
     min_lag = max(
         1,
@@ -171,9 +151,7 @@ def estimate_fundamental_frequency(
         log("REJEITADO: quantidade insuficiente de atrasos.")
         return None
 
-    # --------------------------------------------------
     # 5. IDENTIFICAÇÃO DOS PICOS
-    # --------------------------------------------------
 
     peak_indices = np.flatnonzero(
         (correlations[1:-1] >= correlations[:-2])
@@ -195,9 +173,7 @@ def estimate_fundamental_frequency(
         log("REJEITADO: correlação abaixo do limite mínimo.")
         return None
 
-    # --------------------------------------------------
     # 6. SELEÇÃO DOS PICOS CONFIÁVEIS
-    # --------------------------------------------------
 
     correlation_threshold = max(
         min_correlation,
@@ -207,34 +183,6 @@ def estimate_fundamental_frequency(
     reliable_mask = peak_values >= correlation_threshold
 
     reliable_peaks = peak_indices[reliable_mask]
-
-    # Diagnóstico adicional: ordenar picos pela correlação
-
-    sorted_positions = np.argsort(peak_values)[::-1]
-
-    print("\n========== TOP 15 PICOS ==========")
-
-    for position in sorted_positions[:15]:
-
-        index = peak_indices[position]
-
-        print(
-            f"Lag: {lags[index]:5d} | "
-            f"Frequência: {sample_rate / lags[index]:9.3f} Hz | "
-            f"Correlação: {peak_values[position]:.5f} | "
-            f"Confiável: "
-            f"{peak_values[position] >= correlation_threshold}"
-        )
-
-    print("\n========== PICOS SELECIONADOS ==========")
-
-    for index in reliable_peaks:
-
-        print(
-            f"Lag: {lags[index]:5d} | "
-            f"Frequência: {sample_rate / lags[index]:9.3f} Hz | "
-            f"Correlação: {correlations[index]:.5f}"
-        )
 
     if reliable_peaks.size == 0:
         log("REJEITADO: nenhum pico atingiu o limite de correlação.")
@@ -259,9 +207,7 @@ def estimate_fundamental_frequency(
     # Escolhe o primeiro pico confiável.
     peak_index = reliable_peaks[0]
 
-    # --------------------------------------------------
     # 7. INTERPOLAÇÃO PARABÓLICA
-    # --------------------------------------------------
 
     left, center, right = correlations[
         peak_index - 1 : peak_index + 2
@@ -285,9 +231,7 @@ def estimate_fundamental_frequency(
     else:
         log("Interpolação descartada: curvatura inválida.")
 
-    # --------------------------------------------------
     # 8. ESTIMATIVA DA FREQUÊNCIA
-    # --------------------------------------------------
 
     if lag <= 0:
         log("REJEITADO: atraso inválido.")

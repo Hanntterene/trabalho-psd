@@ -14,7 +14,6 @@ OUTPUT_FILE = Path(__file__).resolve().parent / "gravacoes" / "gravacao_jogo.wav
 class AudioRecorderError(RuntimeError):
     """Erro ao iniciar, encerrar ou salvar uma gravação."""
 
-
 class AudioRecorder:
     def __init__(self, output_file=OUTPUT_FILE):
         self.output_file = Path(output_file)

@@ -8,6 +8,7 @@ import sounddevice as sd
 from scipy.io.wavfile import write
 
 from audio.analysis import analyze_audio
+from audio.spectrogram import plot_spectrogram
 
 
 SAMPLE_RATE = 44_100
@@ -116,7 +117,10 @@ def main():
                     f"({note.start_seconds:.2f}–{note.end_seconds:.2f} s)"
                 )
 
-        print(f"Gravação salva em: {save_recording(samples)}")
+        recording_path = save_recording(samples)
+        print(f"Gravação salva em: {recording_path}")
+        spectrogram_path = plot_spectrogram(recording_path)
+        print(f"Espectrograma salvo em: {spectrogram_path}")
         plot_waveform(samples)
 
         if input("\nDeseja reproduzir a gravação? (s/n): ").strip().lower() == "s":

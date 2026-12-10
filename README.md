@@ -32,7 +32,7 @@ encerra o jogo. Cada sequência correta acrescenta uma nota à próxima rodada e
 atualiza a pontuação.
 Gravações curtas, silenciosas ou sem notas reconhecíveis mostram uma mensagem
 explicativa e podem ser tentadas novamente. A detecção de silêncio usa o RMS
-absoluto do áudio antes da normalização, com limiar de `0.02` na escala PCM
+absoluto do áudio antes da normalização, com limiar de `0.005` na escala PCM
 normalizada; a segmentação relativa das notas permanece independente.
 Enquanto aguarda uma ação, pressione **T** para iniciar a gravação ou
 **Enter** para ouvir a sequência novamente. O ranking possui listas
@@ -40,12 +40,13 @@ independentes para cada modo.
 
 ## Gravar e estimar a frequência fundamental
 
-A ferramenta grava áudio mono por um segundo, aplica um filtro passa-faixa
+A ferramenta grava áudio mono por sete segundos, aplica um filtro passa-faixa
 Butterworth de 20 a 5000 Hz e normalização de pico, segmenta as notas por
 energia RMS de curto prazo, estima a frequência fundamental de cada segmento e
 informa a altura de cada nota em semitons relativos à primeira nota estimada.
 O filtro atenua ruídos fora da faixa; não é uma redução adaptativa de ruído.
-Também salva o WAV original em `audio/gravacoes/` e mostra a forma de onda:
+Também salva o WAV original em `audio/gravacoes/`, mostra a forma de onda e
+salva o espectrograma em `audio/espectrogramas/`.
 
 ```powershell
 python -m audio.capture
@@ -72,9 +73,3 @@ procura fundamentais entre 20 e 5000 Hz. A segmentação usa quadros de 20 ms co
 salto de 10 ms e une pausas menores que 100 ms; os parâmetros podem ser
 ajustados diretamente em `segment_notes`, que retorna pares de índices de
 amostras `(início, fim)`. Essas etapas continuam independentes da interface.
-
-## Testes
-
-```powershell
-python -m unittest discover -s tests
-```
