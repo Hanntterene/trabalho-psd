@@ -8,6 +8,22 @@ from ui.game_mode_screen import GameModeScreen
 from ui.home_screen import HomeScreen
 from ui.note_test_screen import NoteTestScreen
 from ui.ranking_screen import RankingScreen
+from ui.tutorial_screen import TutorialScreen
+
+
+def _incluir_t_se_pressionado(tela_atual, eventos):
+    if not isinstance(tela_atual, GameScreen):
+        return
+
+    teclas = pygame.key.get_pressed()
+    if teclas[pygame.K_t]:
+        eventos.append(
+            pygame.event.Event(
+                pygame.KEYDOWN,
+                key=pygame.K_t,
+                unicode="t",
+            ),
+        )
 
 
 def main():
@@ -30,6 +46,8 @@ def main():
             tela_atual = RankingScreen(tela, voltar_para_home)
         elif opcao == "TESTAR NOTAS":
             tela_atual = NoteTestScreen(tela, voltar_para_home)
+        elif opcao == "TUTORIAL":
+            tela_atual = TutorialScreen(tela, voltar_para_home)
 
     def abrir_jogo(modo):
         nonlocal tela_atual
@@ -89,6 +107,8 @@ def main():
                     tela_atual = HomeScreen(tela, abrir_tela)
                 elif isinstance(tela_atual, GameModeScreen):
                     tela_atual = HomeScreen(tela, abrir_tela)
+                elif isinstance(tela_atual, TutorialScreen):
+                    tela_atual = HomeScreen(tela, abrir_tela)
                 elif isinstance(tela_atual, RankingScreen):
                     tela_atual = HomeScreen(tela, abrir_tela)
                 elif isinstance(tela_atual, NoteTestScreen):
@@ -97,6 +117,7 @@ def main():
                 else:
                     rodando = False
 
+        _incluir_t_se_pressionado(tela_atual, eventos)
         tela_atual.handle_events(eventos)
         tela_atual.update()
         if isinstance(tela_atual, GameScreen):

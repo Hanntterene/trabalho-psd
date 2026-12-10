@@ -21,6 +21,11 @@ class HomeScreen:
                         self.botao_selecionado = indice
 
             if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
+                if self.botao_tutorial.collidepoint(evento.pos):
+                    if self.ao_escolher is not None:
+                        self.ao_escolher("TUTORIAL")
+                    return
+
                 indice = next(
                     (
                         indice
@@ -141,6 +146,12 @@ class HomeScreen:
             45,
         )
         self.tela.blit(img_star_girada, (self.img_meowbeat.get_width()//2 + 235,125))
+        self.tela.blit(self.img_tutorial, self.botao_tutorial)
+        texto_tutorial = self.fonte_tutorial.render("TUTORIAL", True, (0, 0, 0))
+        self.tela.blit(
+            texto_tutorial,
+            texto_tutorial.get_rect(center=self.botao_tutorial.center),
+        )
 
     def _inicializar_tela(self):
         self.posicoes_meowbeatx = [-3, 0, 2]
@@ -164,6 +175,17 @@ class HomeScreen:
         self.img_botao = pygame.transform.smoothscale(
             imagem_botao,
             (390, 110),
+        )
+        self.img_tutorial = pygame.transform.smoothscale(
+            imagem_botao,
+            (160, 54),
+        )
+        self.fonte_tutorial = pygame.font.SysFont("impact", 23)
+        self.botao_tutorial = self.img_tutorial.get_rect(
+            bottomright=(
+                self.tela.get_width() - 24,
+                self.tela.get_height() - 24,
+            ),
         )
 
         espacamento = 10

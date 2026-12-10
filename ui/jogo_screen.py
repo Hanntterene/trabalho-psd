@@ -140,17 +140,30 @@ class GameScreen:
 
     def handle_events(self, eventos):
         for evento in eventos:
+            tecla_gravacao = (
+                evento.type == pygame.KEYDOWN
+                and (
+                    evento.key == pygame.K_t
+                    or getattr(evento, "unicode", "").casefold() == "t"
+                )
+            ) or (
+                evento.type == pygame.TEXTINPUT
+                and getattr(evento, "text", "").casefold() == "t"
+            )
+            if tecla_gravacao:
+                if self.etapa == "gravando":
+                    self._finalizar_gravacao()
+                elif self.etapa == "aguardando_escolha":
+                    self._iniciar_jogada(pygame.time.get_ticks())
+                elif self.etapa in (
+                    "preparacao",
+                    "reproduzindo",
+                    "pausa_reproducao",
+                ):
+                    self.gravacao_solicitada = True
+                return
+
             if evento.type == pygame.KEYDOWN:
-                if evento.key == pygame.K_BACKSPACE:
-                    if self.etapa == "aguardando_escolha":
-                        self._iniciar_jogada(pygame.time.get_ticks())
-                    elif self.etapa in (
-                        "preparacao",
-                        "reproduzindo",
-                        "pausa_reproducao",
-                    ):
-                        self.gravacao_solicitada = True
-                    return
                 if (
                     self.etapa == "aguardando_escolha"
                     and evento.key in (pygame.K_RETURN, pygame.K_KP_ENTER)
@@ -473,13 +486,21 @@ class GameScreen:
             else self.mensagem
         )
         fonte = self.fonte_status
+        centro_x = tela.get_width() // 2 if self.modo_dificil else 700
+        if not self.modo_dificil:
+            largura_painel = 2 * max(
+                0,
+                min(centro_x - 20, tela.get_width() - 20 - centro_x),
+            )
+            if fonte.size(mensagem)[0] > largura_painel:
+                centro_x = tela.get_width() // 2
+
         largura_maxima = tela.get_width() - 40
         tamanho_fonte = fonte.get_height()
         while fonte.size(mensagem)[0] > largura_maxima and tamanho_fonte > 18:
             tamanho_fonte -= 2
             fonte = pygame.font.SysFont("impact", tamanho_fonte, bold=True)
         status = fonte.render(mensagem, True, (0, 0, 0))
-        centro_x = tela.get_width() // 2 if self.modo_dificil else 700
         tela.blit(status, status.get_rect(center=(centro_x, 195)))
 
     def _desenhar_ranking(self, tela):
